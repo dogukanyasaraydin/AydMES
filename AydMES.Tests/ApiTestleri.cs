@@ -238,4 +238,107 @@ public class ApiTestleri : IDisposable
         var bitis = DateTimeOffset.Parse(cerez.Split(';').Select(x => x.Trim()).Single(x => x.StartsWith("expires=", StringComparison.OrdinalIgnoreCase))[8..]);
         Assert.InRange(bitis, DateTimeOffset.UtcNow.AddDays(6), DateTimeOffset.UtcNow.AddDays(8));
     }
+
+    [Fact]
+    public async Task Dogru_sifreyle_girisler_deneme_sinirina_sayilmaz()
+    {
+        for (var i = 0; i < 8; i++) await GirisYap("ahmet", "demo123");
+    }
+
+    [Fact]
+    public async Task Silinen_veya_rolu_degisen_kullanicinin_oturumu_hemen_gecersiz_olur()
+    {
+        var yonetici = await GirisYap("ahmet", "demo123");
+        var ayse = await GirisYap("ayse", "demo123");
+        var mehmet = await GirisYap("mehmet", "demo123");
+        int id;
+        using (var db = _uygulama.VeritabaniAc())
+        {
+            id = db.Kullanicilar.Single(u => u.KullaniciAdi == "ayse").Id;
+            db.Kullanicilar.Single(u => u.KullaniciAdi == "mehmet").Rol = Roller.Supervizor;
+            db.SaveChanges();
+        }
+
+        Assert.Equal(HttpStatusCode.OK, (await yonetici.DeleteAsync($"/api/Users/{id}")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await ayse.GetAsync("/api/DurusKayitlari")).StatusCode);
+        Assert.Equal(HttpStatusCode.Unauthorized, (await mehmet.GetAsync("/api/DurusKayitlari")).StatusCode);
+    }
+
+    [Fact]
+    public async Task Oee_kaydi_eklemek_diger_makineleri_gizlemez()
+    {
+        var istemci = await GirisYap("ahmet", "demo123");
+        async Task<List<(string kod, bool canli, string tarih)>> Liste() =>
+            (await istemci.GetFromJsonAsync<JsonElement>("/api/OeeKayitlari")).EnumerateArray()
+                .Select(x => (x.GetProperty("makineKod").GetString()!, x.GetProperty("canli").GetBoolean(), x.GetProperty("tarih").GetString()!)).ToList();
+
+        Assert.Equal(4, (await Liste()).Count);
+
+        // Geçmiş tarihli kayıt: 4 canlı makine + 1 kayıt
+        await istemci.PostAsJsonAsync("/api/OeeKayitlari", new { makineKod = "PRES-01", genelOee = 80, tarih = "2020-01-01" });
+        Assert.Equal(5, (await Liste()).Count);
+
+        // Bugünkü kayıt PRES-02'nin canlı değerinin yerine geçer
+        await istemci.PostAsJsonAsync("/api/OeeKayitlari", new { makineKod = "PRES-02", genelOee = 70 });
+        var liste = await Liste();
+        Assert.Equal(5, liste.Count);
+        Assert.False(liste.Single(x => x.kod == "PRES-02").canli);
+        Assert.Equal(4, liste.Select(x => x.kod).Distinct().Count());
+    }
+
+    [Fact]
+    public async Task Bos_uretim_logu_trendi_sifirlamaz()
+    {
+        var istemci = await GirisYap("ahmet", "demo123");
+        using (var db = _uygulama.VeritabaniAc())
+        {
+            db.Makineler.First().VurusSayisi = 100;
+            db.SaveChanges();
+        }
+        await istemci.PostAsJsonAsync("/api/UretimLoglari", new { saat = "18:00" });
+
+        var trend = await istemci.GetFromJsonAsync<JsonElement>("/api/Analiz/UretimTrendi");
+        Assert.Equal(100, trend.EnumerateArray().Last().GetProperty("uretim").GetInt32());
+    }
+
+    [Fact]
+    public async Task Yeni_kayit_tarih_alir_ve_istemcinin_gonderdigi_id_yok_sayilir()
+    {
+        var istemci = await GirisYap("ahmet", "demo123");
+        var yanit = await istemci.PostAsJsonAsync("/api/DurusKayitlari", new { id = 1, makineKod = "PRES-01", neden = "Test", sure = 5 });
+
+        Assert.Equal(HttpStatusCode.Created, yanit.StatusCode);
+        var kayit = await yanit.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.NotEqual(1, kayit.GetProperty("id").GetInt32());
+        Assert.Equal(DateTime.Now.ToString("yyyy-MM-dd"), kayit.GetProperty("tarih").GetString());
+    }
+
+    [Theory]
+    [InlineData("UretimPlanlari")]
+    [InlineData("DurusKayitlari")]
+    [InlineData("DefektKayitlari")]
+    [InlineData("GorevKayitlari")]
+    [InlineData("KalipKayitlari")]
+    [InlineData("KaliteOnaylari")]
+    [InlineData("OeeKayitlari")]
+    [InlineData("PersonelKayitlari")]
+    [InlineData("DevirTeslimKayitlari")]
+    public async Task Bos_kayit_400_doner(string uc)
+    {
+        var istemci = await GirisYap("ahmet", "demo123");
+        var yanit = await istemci.PostAsJsonAsync($"/api/{uc}", new { });
+        Assert.Equal(HttpStatusCode.BadRequest, yanit.StatusCode);
+        Assert.Contains("zorunludur", await Mesaj(yanit));
+    }
+
+    [Fact]
+    public async Task Defekt_adedi_sifir_yapilabilir_gonderilmezse_degismez()
+    {
+        var istemci = await GirisYap("ahmet", "demo123");
+        async Task<int> Guncelle(object govde) =>
+            (await (await istemci.PutAsJsonAsync("/api/DefektKayitlari/1", govde)).Content.ReadFromJsonAsync<JsonElement>()).GetProperty("adet").GetInt32();
+
+        Assert.Equal(14, await Guncelle(new { oran = "%1" }));
+        Assert.Equal(0, await Guncelle(new { adet = 0 }));
+    }
 }

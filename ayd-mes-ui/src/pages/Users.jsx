@@ -1,5 +1,6 @@
 import { API_URL } from '../config/api';
 import { useState, useMemo, useEffect } from 'react';
+import { mockKullanicilar } from '../utils/mockData';
 
 export default function Users({ ayarlar, gosterBildirim }) {
   const [users, setUsers] = useState([]);
@@ -17,7 +18,8 @@ export default function Users({ ayarlar, gosterBildirim }) {
           setUsers(data);
         }
       } catch (error) {
-        console.error("Kullanıcılar yüklenemedi", error);
+        console.error("Kullanıcılar yüklenemedi (Offline Moda Geçiliyor):", error);
+        setUsers(mockKullanicilar);
       }
     };
     fetchUsers();

@@ -34,6 +34,9 @@ namespace AydMES.Api.Controllers
         [HttpPost]
         public async Task<ActionResult<GorevKaydi>> PostGorevKaydi(GorevKaydi gorevKaydi)
         {
+            if (string.IsNullOrWhiteSpace(gorevKaydi.GorevAdi)) return BadRequest(new { message = "Görev adı zorunludur." });
+            gorevKaydi.Id = 0; // Id'yi veritabanı belirler
+
             _context.GorevKayitlari.Add(gorevKaydi);
             await _context.SaveChangesAsync();
 

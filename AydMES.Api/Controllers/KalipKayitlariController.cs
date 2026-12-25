@@ -34,6 +34,7 @@ namespace AydMES.Api.Controllers
         [HttpPost]
         public async Task<IActionResult> PostKalipKaydi([FromBody] KalipKaydi kalipKaydi)
         {
+            if (string.IsNullOrWhiteSpace(kalipKaydi.KalipKodu) || kalipKaydi.BakimLimiti <= 0) return BadRequest(new { message = "Kalıp kodu ve sıfırdan büyük bir bakım limiti zorunludur." });
             kalipKaydi.Id = 0; // Id'yi veritabanı belirler
             if (string.IsNullOrEmpty(kalipKaydi.SonBakimTarihi))
                 kalipKaydi.SonBakimTarihi = DateTime.Now.ToString("dd.MM.yyyy HH:mm");

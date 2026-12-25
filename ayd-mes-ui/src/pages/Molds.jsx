@@ -169,7 +169,7 @@ export default function Molds({ ayarlar, gosterBildirim, userRole }) {
                 </tr>
               ) : (
                 safeKaliplar.map((m) => {
-                  const mevcut = m.mevcutVurus || m.vurusSayaci || m.MevcutVurus || 0;
+                  const mevcut = m.mevcutVurus || 0;
                   const limit = m.bakimLimiti || 150000;
                   const yuzde = Math.min(100, Math.round((mevcut / limit) * 100));
                   const isCritical = yuzde >= 95;

@@ -3,6 +3,7 @@ namespace AydMES.Api.Models
     public class KaliteOnayi
     {
         public int Id { get; set; }
+        public string? Tarih { get; set; } // yyyy-MM-dd (tarih filtresi için)
         public string? PartiKodu { get; set; }
         public string? IslemAdimi { get; set; }
         public string? Durum { get; set; }

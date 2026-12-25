@@ -150,47 +150,26 @@ export default function App() {
       return gosterBildirim("Geçerli bir hedef vuruş sayısı giriniz (Örn: 1000).", "error");
     }
 
-    const isEmriKodu = 'IE-' + Math.floor(100 + Math.random() * 900);
-
     try {
-      const apiUrl = API_URL;
-      
-      await fetch(`${apiUrl}/UretimLoglari`, {
+      // Makineyi 0'dan hedefe başlatır; başarı bildirimi yalnızca API gerçekten başlattıysa gösterilir
+      const response = await fetch(`${API_URL}/MakineVerileri/baslat`, {
         method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          isEmri: isEmriKodu,
-          hat: yeniUretim.makineKod,
-          urun: yeniUretim.urun,
-          hedef: parsedHedef,
-          uretilen: 0,
-          saat: yeniUretim.saat,
-          durum: 'Üretimde'
-        }),
-      }).catch(() => {});
+        body: JSON.stringify({ makineKod: yeniUretim.makineKod, hedefVurus: parsedHedef }),
+      });
 
-      // C# Web API POST /api/MakineVerileri/baslat ile veritabanında makineyi 0'dan hedefe başlatır
-      await fetch(`${apiUrl}/MakineVerileri/baslat`, {
-        method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          makineKod: yeniUretim.makineKod,
-          hedefVurus: parsedHedef
-        }),
-      }).catch(() => {});
-
-      window.dispatchEvent(new CustomEvent('yeniUretimBaslatildi', { 
-        detail: { 
-          makineKod: yeniUretim.makineKod, 
-          hedefVurus: parsedHedef, 
-          urun: yeniUretim.urun,
-          isEmri: isEmriKodu
-        } 
-      }));
+      if (!response.ok) {
+        const hata = await response.json().catch(() => null);
+        const mesaj = response.status === 403 ? 'Üretim başlatma yetkiniz yok.' : hata?.message;
+        return gosterBildirim(mesaj || 'Üretim başlatılamadı.', "error");
+      }
 
       setIsYeniKayitAcik(false);
       setYeniUretim({ makineKod: 'PRES-01', urun: 'Ana Gövde Sac Parçası', hedefVurus: '1000', saat: '18:00' });
       gosterBildirim(`🚀 ${yeniUretim.makineKod} için 0'dan ${parsedHedef} vuruşluk üretim başlatıldı!`, "success");
     } catch { 
-      gosterBildirim("Sunucu bağlantı hatası!", "error"); 
+      gosterBildirim(DEMO_MODE
+        ? "Canlı demoda üretim başlatılamaz; bunun için projeyi yerelde API ile çalıştırın."
+        : "Sunucu bağlantı hatası! Üretim başlatılamadı.", "error"); 
     }
   };
 
@@ -256,7 +235,7 @@ export default function App() {
   }, [userRole, query]);
   
   if (!oturumKontrolEdildi) return null; // oturum kontrolü sürerken giriş ekranı bir anlığına yanıp sönmesin
-  if (!isAuthenticated) return <LoginScreen onLogin={handleLogin} />;
+  if (!isAuthenticated) return <><Toast toast={toast} ayarlar={ayarlar} /><LoginScreen onLogin={handleLogin} /></>;
   
   const userInitials = userName.split(' ').map(n => n[0]).join('').substring(0, 2);
 

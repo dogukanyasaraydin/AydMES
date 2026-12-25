@@ -14,6 +14,7 @@ namespace AydMES.Api.Data
         public static void Calistir(MesDbContext db)
         {
             db.Database.Migrate();
+            var bugun = DateTime.Now.ToString("yyyy-MM-dd");
 
             // Her açılışta makineler temiz bir vardiya başlangıcına alınır (simülasyon sıfırdan başlar)
             if (!db.Makineler.Any())
@@ -37,9 +38,9 @@ namespace AydMES.Api.Data
             if (!db.KaliteOnaylari.Any())
             {
                 db.KaliteOnaylari.AddRange(
-                    new KaliteOnayi { PartiKodu = "PRT-1045", IslemAdimi = "Son Kontrol", Durum = "Onaylandı", Saat = "10:30", OlcumDegeri = "98.5", Notlar = "Toleranslar normal." },
-                    new KaliteOnayi { PartiKodu = "PRT-1046", IslemAdimi = "Görsel Kontrol", Durum = "Bekliyor", Saat = "14:15", OlcumDegeri = "0", Notlar = "Doğukan Bey'den onay bekleniyor." },
-                    new KaliteOnayi { PartiKodu = "PRT-1047", IslemAdimi = "Ölçüm", Durum = "Reddedildi", Saat = "15:45", OlcumDegeri = "91.2", Notlar = "Çizik tespit edildi, analize gönderildi." }
+                    new KaliteOnayi { Tarih = bugun, PartiKodu = "PRT-1045", IslemAdimi = "Son Kontrol", Durum = "Onaylandı", Saat = "10:30", OlcumDegeri = "98.5", Notlar = "Toleranslar normal." },
+                    new KaliteOnayi { Tarih = bugun, PartiKodu = "PRT-1046", IslemAdimi = "Görsel Kontrol", Durum = "Bekliyor", Saat = "14:15", OlcumDegeri = "0", Notlar = "Doğukan Bey'den onay bekleniyor." },
+                    new KaliteOnayi { Tarih = bugun, PartiKodu = "PRT-1047", IslemAdimi = "Ölçüm", Durum = "Reddedildi", Saat = "15:45", OlcumDegeri = "91.2", Notlar = "Çizik tespit edildi, analize gönderildi." }
                 );
             }
 
@@ -55,9 +56,9 @@ namespace AydMES.Api.Data
             if (!db.DurusKayitlari.Any())
             {
                 db.DurusKayitlari.AddRange(
-                    new DurusKaydi { Saat = "09:15", MakineKod = "PRES-01", Neden = "Malzeme Bekleme", Sure = 15, Durum = "Kapalı" },
-                    new DurusKaydi { Saat = "11:40", MakineKod = "PRES-03", Neden = "Kalıp Ayarı", Sure = 45, Durum = "Açık" },
-                    new DurusKaydi { Saat = "14:20", MakineKod = "PRES-02", Neden = "Arıza - Sensör", Sure = 120, Durum = "Devam ediyor" }
+                    new DurusKaydi { Tarih = bugun, Saat = "09:15", MakineKod = "PRES-01", Neden = "Malzeme Bekleme", Sure = 15, Durum = "Kapalı" },
+                    new DurusKaydi { Tarih = bugun, Saat = "11:40", MakineKod = "PRES-03", Neden = "Kalıp Ayarı", Sure = 45, Durum = "Açık" },
+                    new DurusKaydi { Tarih = bugun, Saat = "14:20", MakineKod = "PRES-02", Neden = "Arıza - Sensör", Sure = 120, Durum = "Devam ediyor" }
                 );
             }
 
@@ -72,8 +73,8 @@ namespace AydMES.Api.Data
             if (!db.DefektKayitlari.Any())
             {
                 db.DefektKayitlari.AddRange(
-                    new DefektKaydi { DefektTuru = "Çizik / Yüzey Hatası", Adet = 14, MakineKod = "PRES-01", Oran = "%1.2" },
-                    new DefektKaydi { DefektTuru = "Ölçü Sapması", Adet = 8, MakineKod = "PRES-03", Oran = "%0.8" }
+                    new DefektKaydi { Tarih = bugun, DefektTuru = "Çizik / Yüzey Hatası", Adet = 14, MakineKod = "PRES-01", Oran = "%1.2" },
+                    new DefektKaydi { Tarih = bugun, DefektTuru = "Ölçü Sapması", Adet = 8, MakineKod = "PRES-03", Oran = "%0.8" }
                 );
             }
 

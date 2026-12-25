@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.EntityFrameworkCore;
 using AydMES.Api.Models;
@@ -34,6 +35,10 @@ namespace AydMES.Api.Controllers
         [HttpPost]
         public async Task<ActionResult<DefektKaydi>> PostDefektKaydi(DefektKaydi defektKaydi)
         {
+            if (string.IsNullOrWhiteSpace(defektKaydi.DefektTuru) || string.IsNullOrWhiteSpace(defektKaydi.MakineKod)) return BadRequest(new { message = "Defekt türü ve makine kodu zorunludur." });
+            defektKaydi.Id = 0; // Id'yi veritabanı belirler
+            if (string.IsNullOrWhiteSpace(defektKaydi.Tarih)) defektKaydi.Tarih = DateTime.Now.ToString("yyyy-MM-dd");
+
             _context.DefektKayitlari.Add(defektKaydi);
             await _context.SaveChangesAsync();
 
@@ -42,7 +47,7 @@ namespace AydMES.Api.Controllers
 
         // PUT: api/DefektKayitlari/5
         [HttpPut("{id}")]
-        public async Task<IActionResult> PutDefektKaydi(int id, [FromBody] DefektKaydi model)
+        public async Task<IActionResult> PutDefektKaydi(int id, [FromBody] DefektGuncelleIstek model)
         {
             var mevcuted = await _context.DefektKayitlari.FindAsync(id);
             if (mevcuted == null)
@@ -51,7 +56,7 @@ namespace AydMES.Api.Controllers
             }
 
             if (!string.IsNullOrEmpty(model.DefektTuru)) mevcuted.DefektTuru = model.DefektTuru;
-            if (model.Adet > 0) mevcuted.Adet = model.Adet;
+            if (model.Adet.HasValue) mevcuted.Adet = model.Adet.Value; // 0 da geçerli bir değerdir
             if (!string.IsNullOrEmpty(model.MakineKod)) mevcuted.MakineKod = model.MakineKod;
             if (!string.IsNullOrEmpty(model.Oran)) mevcuted.Oran = model.Oran;
 
@@ -73,5 +78,14 @@ namespace AydMES.Api.Controllers
             await _context.SaveChangesAsync();
             return Ok(new { mesaj = "Defekt kaydı silindi" });
         }
+    }
+
+    /// <summary>Kısmi güncelleme: gönderilmeyen alanlar (null) değişmez.</summary>
+    public class DefektGuncelleIstek
+    {
+        [MetinSiniri(100)] public string? DefektTuru { get; set; }
+        [Range(0, 10_000_000, ErrorMessage = "{0} 0 ile 10.000.000 arasında olmalıdır.")] public int? Adet { get; set; }
+        [MetinSiniri(50)] public string? MakineKod { get; set; }
+        [MetinSiniri(20)] public string? Oran { get; set; }
     }
 }

@@ -37,14 +37,12 @@ namespace AydMES.Api.Controllers
         [HttpPost]
         public async Task<ActionResult<KaliteOnayi>> PostKaliteOnayi([FromBody] KaliteOnayDto model)
         {
-            if (model == null)
-            {
-                return BadRequest(new { mesaj = "Geçersiz veri." });
-            }
+            if (string.IsNullOrWhiteSpace(model.PartiKodu)) return BadRequest(new { message = "Parti kodu zorunludur." });
 
             var yeniOnay = new KaliteOnayi
             {
-                PartiKodu = model.PartiKodu ?? "Bilinmiyor",
+                Tarih = DateTime.Now.ToString("yyyy-MM-dd"),
+                PartiKodu = model.PartiKodu,
                 IslemAdimi = string.IsNullOrEmpty(model.IslemAdimi) ? "Son Kontrol" : model.IslemAdimi,
                 Durum = model.Durum ?? "Bekliyor",
                 Saat = string.IsNullOrEmpty(model.Saat) ? DateTime.Now.ToString("HH:mm") : model.Saat,

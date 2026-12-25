@@ -42,6 +42,9 @@ namespace AydMES.Api.Controllers
         [HttpPost]
         public async Task<ActionResult<PersonelKaydi>> PostPersonelKaydi(PersonelKaydi kayit)
         {
+            if (string.IsNullOrWhiteSpace(kayit.AdSoyad)) return BadRequest(new { message = "Ad soyad zorunludur." });
+            kayit.Id = 0; // Id'yi veritabanı belirler
+
             _context.PersonelKayitlari.Add(kayit);
             await _context.SaveChangesAsync();
             return Ok(kayit);

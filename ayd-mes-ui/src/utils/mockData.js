@@ -1,8 +1,8 @@
 export const mockMakineVerileri = [
   { kod: 'PRES-01', durum: 'Çalışıyor', sicaklik: 45, oee: 85, hiz: 60, hedefVurus: 5000, vurusSayisi: 4250, operator: 'Ahmet Y.' },
-  { kod: 'PRES-02', durum: 'Duruş', sicaklik: 38, oee: 45, hiz: 0, hedefVurus: 3000, vurusSayisi: 1200, operator: 'Mehmet K.' },
+  { kod: 'PRES-02', durum: 'Planlı duruş', sicaklik: 38, oee: 45, hiz: 0, hedefVurus: 3000, vurusSayisi: 1200, operator: 'Mehmet K.' },
   { kod: 'PRES-03', durum: 'Çalışıyor', sicaklik: 52, oee: 92, hiz: 75, hedefVurus: 8000, vurusSayisi: 7800, operator: 'Ayşe D.' },
-  { kod: 'PRES-04', durum: 'Bakım', sicaklik: 25, oee: 0, hiz: 0, hedefVurus: 0, vurusSayisi: 0, operator: 'Ali S.' }
+  { kod: 'PRES-04', durum: 'Bakımda', sicaklik: 25, oee: 0, hiz: 0, hedefVurus: 0, vurusSayisi: 0, operator: 'Ali S.' }
 ];
 
 export const mockUretimPlanlari = [
@@ -24,9 +24,9 @@ export const mockDurusKayitlari = [
 ];
 
 export const mockKalipKayitlari = [
-  { id: 1, kalipKodu: 'KLP-001', kalipAdi: 'Gövde Kalıbı', aktifMakine: 'PRES-01', parca: 'Ana Gövde Sacı', vurusSayaci: 145000, bakimLimiti: 150000 },
-  { id: 2, kalipKodu: 'KLP-002', kalipAdi: 'Panel Kalıbı', aktifMakine: 'PRES-02', parca: 'Yan Panel', vurusSayaci: 80000, bakimLimiti: 100000 },
-  { id: 3, kalipKodu: 'KLP-003', kalipAdi: 'Braket Kalıbı', aktifMakine: 'PRES-03', parca: 'Destek Braketi', vurusSayaci: 12000, bakimLimiti: 50000 }
+  { id: 1, kalipKodu: 'KLP-001', kalipAdi: 'Gövde Kalıbı', aktifMakine: 'PRES-01', parca: 'Ana Gövde Sacı', mevcutVurus: 145000, bakimLimiti: 150000 },
+  { id: 2, kalipKodu: 'KLP-002', kalipAdi: 'Panel Kalıbı', aktifMakine: 'PRES-02', parca: 'Yan Panel', mevcutVurus: 80000, bakimLimiti: 100000 },
+  { id: 3, kalipKodu: 'KLP-003', kalipAdi: 'Braket Kalıbı', aktifMakine: 'PRES-03', parca: 'Destek Braketi', mevcutVurus: 12000, bakimLimiti: 50000 }
 ];
 
 export const mockDefektKayitlari = [
@@ -42,9 +42,16 @@ export const mockKaliteOnaylari = [
 ];
 
 export const mockGorevKayitlari = [
-  { id: 1, baslik: 'PRES-02 Malzeme İkmali', atanan: 'Ahmet Y.', durum: 'Bekliyor', oncelik: 'Yüksek', bitisTarihi: new Date().toISOString() },
-  { id: 2, baslik: 'KLP-001 Yağlama Bakımı', atanan: 'Bakım Ekibi', durum: 'Devam Ediyor', oncelik: 'Kritik', bitisTarihi: new Date().toISOString() },
-  { id: 3, baslik: 'PRT-901 Kalite Onayı', atanan: 'Ayşe D.', durum: 'Bekliyor', oncelik: 'Normal', bitisTarihi: new Date().toISOString() }
+  { id: 1, gorevAdi: 'PRES-02 Malzeme İkmali', atananKisi: 'Mehmet Kaya', durum: 'Beklemede', oncelik: 'high', termin: 'Bugün' },
+  { id: 2, gorevAdi: 'KLP-001 Yağlama Bakımı', atananKisi: 'Bakım Ekibi', durum: 'Devam ediyor', oncelik: 'high', termin: 'Yarın' },
+  { id: 3, gorevAdi: 'PRT-901 Kalite Onayı', atananKisi: 'Ayşe Demir', durum: 'Beklemede', oncelik: 'medium', termin: 'Cuma' }
+];
+
+export const mockKullanicilar = [
+  { id: 1, adSoyad: 'Doğukan Aydın', kullaniciAdi: 'dogukan', rol: 'Yazılım Stajyeri', durum: 'Aktif', sonGiris: 'Hiç girilmedi' },
+  { id: 2, adSoyad: 'Ahmet Yılmaz', kullaniciAdi: 'ahmet', rol: 'Fabrika Müdürü', durum: 'Aktif', sonGiris: 'Hiç girilmedi' },
+  { id: 3, adSoyad: 'Ayşe Demir', kullaniciAdi: 'ayse', rol: 'Kalite Mühendisi', durum: 'Aktif', sonGiris: 'Hiç girilmedi' },
+  { id: 4, adSoyad: 'Mehmet Kaya', kullaniciAdi: 'mehmet', rol: 'Operatör', durum: 'Aktif', sonGiris: 'Hiç girilmedi' }
 ];
 
 export const mockTrendVerileri = [

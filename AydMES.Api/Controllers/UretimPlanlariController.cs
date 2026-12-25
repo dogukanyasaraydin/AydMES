@@ -31,6 +31,10 @@ namespace AydMES.Api.Controllers
         [HttpPost]
         public async Task<ActionResult<UretimPlani>> PostUretimPlani([FromBody] UretimPlani plan)
         {
+            if (string.IsNullOrWhiteSpace(plan.IsEmri) || string.IsNullOrWhiteSpace(plan.Makine) || string.IsNullOrWhiteSpace(plan.SaatAraligi)) return BadRequest(new { message = "İş emri, makine ve saat aralığı zorunludur." });
+            plan.Id = 0; // Id'yi veritabanı belirler
+            plan.Durum ??= "Planlandı";
+
             _context.UretimPlanlari.Add(plan);
             await _context.SaveChangesAsync();
             return Ok(plan);

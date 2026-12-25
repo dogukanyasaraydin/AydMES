@@ -27,6 +27,10 @@ namespace AydMES.Controllers
         [HttpPost]
         public async Task<ActionResult<DurusKaydi>> PostDurusKaydi(DurusKaydi durusKaydi)
         {
+            if (string.IsNullOrWhiteSpace(durusKaydi.MakineKod) || string.IsNullOrWhiteSpace(durusKaydi.Neden)) return BadRequest(new { message = "Makine kodu ve duruş nedeni zorunludur." });
+            durusKaydi.Id = 0; // Id'yi veritabanı belirler
+            if (string.IsNullOrWhiteSpace(durusKaydi.Tarih)) durusKaydi.Tarih = DateTime.Now.ToString("yyyy-MM-dd");
+
             _context.DurusKayitlari.Add(durusKaydi);
             await _context.SaveChangesAsync();
 

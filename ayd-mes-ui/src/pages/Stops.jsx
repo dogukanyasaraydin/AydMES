@@ -5,6 +5,7 @@ import { excelIndir } from '../utils/excel';
 import { pdfRaporuOlustur } from '../utils/pdf';
 import DateRangePicker from '../components/DateRangePicker';
 import { canEdit } from '../utils/permissions';
+import { tarihAraliginda } from '../utils/tarih';
 
 function Badge({ children, tone = 'neutral' }) {
   return <span className={`badge badge-${tone}`}>{children}</span>;
@@ -32,10 +33,7 @@ function Stat({ label, value, sub, icon, danger }) {
 
 export default function Stops({ ayarlar, gosterBildirim, tarihFiltresi, userRole }) {
   const [kayitlar, setKayitlar] = useState([]);
-  const [seciliZaman, setSeciliZaman] = useState('Bugün');
-  const [zamanMenuAcik, setZamanMenuAcik] = useState(false);
   const [dateFilter, setDateFilter] = useState({ baslangic: '', bitis: '', preset: 'Tüm Zamanlar' });
-  const zamanSecenekleri = ['Bugün', 'Dün', 'Bu Hafta', 'Bu Ay'];
 
   const [isDurusModalAcik, setIsDurusModalAcik] = useState(false);
   const [yeniDurus, setYeniDurus] = useState({
@@ -107,15 +105,7 @@ export default function Stops({ ayarlar, gosterBildirim, tarihFiltresi, userRole
     ? tarihFiltresi 
     : dateFilter;
 
-  const filteredKayitlar = safeKayitlar.filter(item => {
-    if (!aktifTarihFiltresi.baslangic && !aktifTarihFiltresi.bitis) return true;
-    const itemDate = item.tarih || item.createdDate || item.tarihSaate;
-    if (!itemDate) return true;
-    const d = new Date(itemDate).toISOString().split('T')[0];
-    if (aktifTarihFiltresi.baslangic && d < aktifTarihFiltresi.baslangic) return false;
-    if (aktifTarihFiltresi.bitis && d > aktifTarihFiltresi.bitis) return false;
-    return true;
-  });
+  const filteredKayitlar = safeKayitlar.filter(k => tarihAraliginda(k, aktifTarihFiltresi));
 
   const toplamDurus = filteredKayitlar.reduce((toplam, kayit) => toplam + (kayit.sure || 0), 0);
   const acikKayitSayisi = filteredKayitlar.filter(k => k.durum === 'Açık' || k.durum === 'Devam ediyor').length;
@@ -185,7 +175,7 @@ export default function Stops({ ayarlar, gosterBildirim, tarihFiltresi, userRole
       <DateRangePicker onFilterChange={setDateFilter} ayarlar={ayarlar} />
 
       <div className="kpi-grid">
-        <Stat label="Toplam duruş" value={`${toplamDurus} dk`} sub="bugünkü toplam" icon="📋" />
+        <Stat label="Toplam duruş" value={`${toplamDurus} dk`} sub="seçili dönem toplamı" icon="📋" />
         <Stat label="Açık kayıt" value={acikKayitSayisi} sub="aksiyon bekliyor" icon="⚠️" danger={acikKayitSayisi > 0} />
         <Stat label="En yüksek neden" value={enYuksekNeden} sub={`${enYuksekSure} dk`} icon="🔴" />
         <Stat label="MTTR" value={`${mttr} dk`} sub="ortalama müdahale" icon="⏱️" />
@@ -222,30 +212,6 @@ export default function Stops({ ayarlar, gosterBildirim, tarihFiltresi, userRole
               📄 PDF Raporu
             </button>
             
-            <div style={{ position: 'relative' }}>
-              <button 
-                className="select-like" 
-                onClick={() => setZamanMenuAcik(!zamanMenuAcik)}
-                style={{ minWidth: '120px', display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}
-              >
-                {seciliZaman} <span style={{ fontSize: '10px', marginLeft: '8px' }}>{zamanMenuAcik ? '▲' : '▼'}</span>
-              </button>
-              
-              {zamanMenuAcik && (
-                <div style={{ position: 'absolute', top: 'calc(100% + 4px)', right: 0, width: '100%', backgroundColor: '#fff', border: '1px solid #E2E8F0', borderRadius: '6px', boxShadow: '0 10px 15px -3px rgba(0,0,0,0.1)', zIndex: 50, overflow: 'hidden' }}>
-                  {zamanSecenekleri.map(zaman => (
-                    <div 
-                      key={zaman} 
-                      onClick={() => { setSeciliZaman(zaman); setZamanMenuAcik(false); }}
-                      style={{ padding: '10px 12px', fontSize: '13px', cursor: 'pointer', borderBottom: '1px solid #F7FAFC', backgroundColor: seciliZaman === zaman ? '#EBF8FF' : '#fff', color: seciliZaman === zaman ? '#2B6CB0' : '#4A5568' }}
-                    >
-                      {zaman}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
             {canEdit(userRole) && (<button className="primary-button" onClick={() => setIsDurusModalAcik(true)}>+ Duruş bildir</button>)}
           </div>
         }

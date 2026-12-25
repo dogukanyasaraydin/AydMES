@@ -36,6 +36,9 @@ namespace AydMES.Api.Controllers
         [HttpPost]
         public async Task<ActionResult<DevirTeslimKaydi>> PostDevirTeslimKaydi(DevirTeslimKaydi kayit)
         {
+            if (string.IsNullOrWhiteSpace(kayit.TeslimEden) || string.IsNullOrWhiteSpace(kayit.TeslimAlan)) return BadRequest(new { message = "Teslim eden ve teslim alan zorunludur." });
+            kayit.Id = 0; // Id'yi veritabanı belirler
+
             _context.DevirTeslimKayitlari.Add(kayit);
             await _context.SaveChangesAsync();
             return Ok(kayit);

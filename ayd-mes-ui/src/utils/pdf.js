@@ -1,8 +1,13 @@
-export function pdfRaporuOlustur({ baslik, altBaslik, veriler, sutunlar, kpiListesi = [], gosterBildirim }) {
+// Kullanıcıdan gelen metinler HTML olarak yorumlanmasın (XSS koruması)
+const kacis = (deger) => String(deger ?? '-').replace(/[&<>"']/g, c => `&#${c.charCodeAt(0)};`);
+
+export function pdfRaporuOlustur({ baslik: hamBaslik, altBaslik: hamAltBaslik, veriler, sutunlar, kpiListesi = [], gosterBildirim }) {
   try {
+    const baslik = kacis(hamBaslik);
+    const altBaslik = hamAltBaslik ? kacis(hamAltBaslik) : '';
     const tarihStr = new Date().toLocaleDateString('tr-TR', { year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' });
-    const aktifKullanici = localStorage.getItem('username') || 'Doğukan Aydın';
-    const aktifRol = localStorage.getItem('role') || 'Yazılım Stajyeri';
+    const aktifKullanici = kacis(localStorage.getItem('username') || 'Doğukan Aydın');
+    const aktifRol = kacis(localStorage.getItem('role') || 'Yazılım Stajyeri');
 
     const printWindow = window.open('', '_blank', 'width=900,height=800');
     if (!printWindow) {
@@ -166,8 +171,8 @@ export function pdfRaporuOlustur({ baslik, altBaslik, veriler, sutunlar, kpiList
           <div class="kpi-row">
             ${kpiListesi.map(kpi => `
               <div class="kpi-box">
-                <span>${kpi.label}</span>
-                <strong>${kpi.value}</strong>
+                <span>${kacis(kpi.label)}</span>
+                <strong>${kacis(kpi.value)}</strong>
               </div>
             `).join('')}
           </div>
@@ -176,7 +181,7 @@ export function pdfRaporuOlustur({ baslik, altBaslik, veriler, sutunlar, kpiList
         <table>
           <thead>
             <tr>
-              ${sutunlar.map(col => `<th>${col.header}</th>`).join('')}
+              ${sutunlar.map(col => `<th>${kacis(col.header)}</th>`).join('')}
             </tr>
           </thead>
           <tbody>
@@ -184,7 +189,7 @@ export function pdfRaporuOlustur({ baslik, altBaslik, veriler, sutunlar, kpiList
               <tr><td colSpan="${sutunlar.length}" style="text-align:center; padding:20px; color:#A0AEC0;">Kayıt bulunamadı.</td></tr>
             ` : veriler.map(row => `
               <tr>
-                ${sutunlar.map(col => `<td>${row[col.key] !== undefined ? row[col.key] : '-'}</td>`).join('')}
+                ${sutunlar.map(col => `<td>${kacis(row[col.key])}</td>`).join('')}
               </tr>
             `).join('')}
           </tbody>
