@@ -19,6 +19,7 @@ namespace AydMES.Api.Controllers
         public async Task<IActionResult> PostUretimLog([FromBody] UretimLog yeniLog)
         {
             // React'tan gelen veriyi tabloya ekle (hatalar genel hata yakalayıcıda loglanır)
+            yeniLog.Id = 0; // Id'yi veritabanı belirler
             _context.UretimLoglari.Add(yeniLog);
             await _context.SaveChangesAsync();
             return Ok(new { message = "Kayıt başarıyla eklendi." });

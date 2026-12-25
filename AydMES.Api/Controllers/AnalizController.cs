@@ -19,7 +19,9 @@ namespace AydMES.Api.Controllers
         [HttpGet("UretimTrendi")]
         public async Task<ActionResult> GetUretimTrendi()
         {
-            var loglar = await _context.UretimLoglari.OrderBy(x => x.Saat).ToListAsync();
+            var loglar = await _context.UretimLoglari
+                .Where(x => x.UretilenAdet > 0) // üretim içermeyen boş loglar trendi sıfırlamasın
+                .OrderBy(x => x.Saat).ToListAsync();
 
             if (loglar.Count == 0)
             {

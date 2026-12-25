@@ -1,8 +1,10 @@
 import { API_URL } from '../config/api';
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { mockMakineVerileri, mockOeeKayitlari, mockTrendVerileri, mockOeeDagilimi, mockGorevKayitlari } from '../utils/mockData';
 import { LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, ResponsiveContainer, PieChart, Pie, Cell } from 'recharts';
 import { pdfRaporuOlustur } from '../utils/pdf';
+import { tarihAraliginda } from '../utils/tarih';
+import { makineBasinaSonOee, oeeDegeri } from '../utils/oee';
 
 function Card({ title, action, children, className = '' }) {
   return (
@@ -54,6 +56,7 @@ function Alerts({ makineVerileri, isBackendOnline = true, ayarlar }) {
     );
   }
 
+  const sicaklikLimiti = ayarlar?.sicaklikLimiti || 55;
   const dinamikUyarilar = [];
   const safeData = Array.isArray(makineVerileri) ? makineVerileri : [];
 
@@ -64,7 +67,7 @@ function Alerts({ makineVerileri, isBackendOnline = true, ayarlar }) {
     const hataliAdet = makine.hataliAdet !== undefined ? makine.hataliAdet : (makine.HataliAdet || 0);
     const fireOrani = makine.fireOrani !== undefined ? makine.fireOrani : (makine.FireOrani || 0);
 
-    if (sicaklik >= 55) {
+    if (sicaklik >= sicaklikLimiti) {
       dinamikUyarilar.push({ title: `${kod} Sıcaklık Limiti Aşıldı`, text: `Sıcaklık ${sicaklik}°C kritik seviyeye ulaştı!`, status: 'Kritik Alarm', tone: 'danger' });
     }
     if (fireOrani > 0) {
@@ -393,31 +396,18 @@ export default function Dashboard({ ayarlar, gosterBildirim, isBackendOnline = t
     return () => { clearTimeout(ilkYukleme); clearInterval(timer); };
   }, [ayarlar?.yenilemeHizi]);
 
-  const aktifMakineler = Array.isArray(canliMakineler) ? canliMakineler.filter(m => (m.durum || m.Durum) === 'Çalışıyor') : [];
-  const canliToplamVurus = aktifMakineler.reduce((acc, m) => acc + (m.vurusSayisi || m.VurusSayisi || 0), 0);
-  const trendToplamUretim = trendVerileri.reduce((t, i) => t + (i.uretim || 0), 0);
-  const toplamUretim = canliToplamVurus > 0 ? canliToplamVurus : (aktifMakineler.length > 0 ? 0 : trendToplamUretim);
+  // Tamamlanan ve duran makinelerin üretimi de toplama dahildir
+  const toplamUretim = (Array.isArray(canliMakineler) ? canliMakineler : []).reduce((acc, m) => acc + (m.vurusSayisi || 0), 0);
   const makineKullanimi = oeeVerileri.find(x => x.name === "Kullanılabilirlik")?.value || 0;
   const kalite = oeeVerileri.find(x => x.name === "Kalite")?.value || 0;
   const fireOrani = kalite > 0 ? (100 - kalite).toFixed(1) : "0.0";
 
-  const filtrelenmisOeeKayitlari = canliOeeKayitlari.filter(kayit => {
-    if (!tarihFiltresi?.baslangic) return true;
-    const kayitTarih = kayit.tarih || kayit.Tarih;
-    if (!kayitTarih) return true;
-    const kt = kayitTarih.split('T')[0];
-    return kt >= tarihFiltresi.baslangic && kt <= tarihFiltresi.bitis;
-  });
-
-  const anlikOeeValues = filtrelenmisOeeKayitlari.map(item => {
-    const candidates = [item.oee, item.Oee, item.genelOee, item.GenelOee];
-    for (const c of candidates) {
-      if (typeof c === 'number' && !isNaN(c) && c > 0) return c;
-    }
-    return 0;
-  });
-  const anlikOeeOrtalama = anlikOeeValues.length > 0
-    ? (anlikOeeValues.reduce((a, b) => a + b, 0) / anlikOeeValues.length).toFixed(1)
+  const sonOeeler = useMemo(
+    () => makineBasinaSonOee(canliOeeKayitlari.filter(k => tarihAraliginda(k, tarihFiltresi))),
+    [canliOeeKayitlari, tarihFiltresi]
+  );
+  const anlikOeeOrtalama = sonOeeler.length > 0
+    ? (sonOeeler.reduce((t, k) => t + oeeDegeri(k), 0) / sonOeeler.length).toFixed(1)
     : '0.0';
 
   useEffect(() => {
@@ -429,32 +419,32 @@ export default function Dashboard({ ayarlar, gosterBildirim, isBackendOnline = t
           kod: m.kod || m.Kod || m[0] || '-',
           durum: m.durum || m.Durum || m[2] || '-',
           sicaklik: `${m.sicaklik || m.Sicaklik || 0}°C`,
-          oee: `%${m.oee || m.Oee || 0}`,
-          hiz: `${m.hiz || m.Hiz || 0} v/dk`,
+          oee: `%${oeeDegeri(sonOeeler.find(o => o.makineKod === (m.kod || m.Kod)))}`,
+          fire: m.hataliAdet || 0,
           hedef: m.hedefVurus || m.HedefVurus || 0,
-          uretilen: m.toplamVurus || m.ToplamVurus || 0
+          uretilen: m.vurusSayisi || 0
         })),
         sutunlar: [
           { header: 'Makine Kodu', key: 'kod' },
           { header: 'Durum', key: 'durum' },
           { header: 'Sıcaklık', key: 'sicaklik' },
           { header: 'Canlı OEE', key: 'oee' },
-          { header: 'Hız', key: 'hiz' },
+          { header: 'Fire (Adet)', key: 'fire' },
           { header: 'Hedef Vuruş', key: 'hedef' },
           { header: 'Üretilen Vuruş', key: 'uretilen' }
         ],
         kpiListesi: [
-          { label: 'Aktif Makine', value: canliMakineler.length },
+          { label: 'Kayıtlı Makine', value: canliMakineler.length },
           { label: 'Ortalama OEE', value: `%${anlikOeeOrtalama}` },
           { label: 'Toplam Hedef', value: canliMakineler.reduce((acc, curr) => acc + (curr.hedefVurus || curr.HedefVurus || 0), 0) },
-          { label: 'Toplam Üretilen', value: canliMakineler.reduce((acc, curr) => acc + (curr.toplamVurus || curr.ToplamVurus || 0), 0) }
+          { label: 'Toplam Üretilen', value: canliMakineler.reduce((acc, curr) => acc + (curr.vurusSayisi || 0), 0) }
         ],
         gosterBildirim
       });
     };
     window.addEventListener('app-pdf-export', handlePdfExport);
     return () => window.removeEventListener('app-pdf-export', handlePdfExport);
-  }, [canliMakineler, anlikOeeOrtalama, gosterBildirim]);
+  }, [canliMakineler, sonOeeler, anlikOeeOrtalama, gosterBildirim]);
 
   const grafikVerisi = canliTrendGecmisi.length >= 2 ? canliTrendGecmisi : trendVerileri;
 

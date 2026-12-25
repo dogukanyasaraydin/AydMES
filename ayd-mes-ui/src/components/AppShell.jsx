@@ -1,5 +1,6 @@
 import { API_URL, DEMO_MODE } from '../config/api';
 import { useState } from 'react';
+import { yerelTarih } from '../utils/tarih';
 
 export function Badge({ children, tone = 'neutral' }) {
   return <span className={`badge badge-${tone}`}>{children}</span>;
@@ -176,18 +177,18 @@ export function CalendarModal({ isOpen, onClose, page, tarihFiltresi, setTarihFi
     setPreset(p);
     const d = new Date();
     if (p === 'Bugün') {
-      const today = d.toISOString().split('T')[0];
+      const today = yerelTarih(d);
       setBaslangic(today);
       setBitis(today);
     } else if (p === 'Son 7 Gün') {
-      const end = d.toISOString().split('T')[0];
-      d.setDate(d.getDate() - 7);
-      const start = d.toISOString().split('T')[0];
+      const end = yerelTarih(d);
+      d.setDate(d.getDate() - 6);
+      const start = yerelTarih(d);
       setBaslangic(start);
       setBitis(end);
     } else if (p === 'Bu Ay') {
       const firstDay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-      const today = d.toISOString().split('T')[0];
+      const today = yerelTarih(d);
       setBaslangic(firstDay);
       setBitis(today);
     } else {

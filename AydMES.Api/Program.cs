@@ -6,8 +6,7 @@ using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.IdentityModel.Tokens;
-using System.Threading.RateLimiting;
-using Microsoft.AspNetCore.RateLimiting;
+using System.Security.Claims;
 
 var builder = WebApplication.CreateBuilder(args);
 
@@ -45,14 +44,8 @@ builder.Services.AddAuthorization(options =>
     options.AddPolicy(YazmaYetkisiKurali.Politika, p => p.RequireRole(Roller.Duzenleyiciler));
 });
 
-// Kaba kuvvet (brute-force) koruması: aynı IP'den dakikada en fazla 5 giriş denemesi
-builder.Services.AddRateLimiter(options =>
-{
-    options.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
-    options.AddPolicy("giris", http => RateLimitPartition.GetFixedWindowLimiter(
-        http.Connection.RemoteIpAddress?.ToString() ?? "bilinmiyor",
-        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(1), QueueLimit = 0 }));
-});
+// Kaba kuvvet (brute-force) koruması: aynı IP'den dakikada en fazla 5 hatalı giriş denemesi
+builder.Services.AddSingleton<GirisSinirlayici>();
 
 // SQLITE BAĞLANTISI — veritabanı tek bir dosya (aydmes.db); ayrı bir sunucu kurulumu gerekmez
 builder.Services.AddDbContext<MesDbContext>(options =>
@@ -81,6 +74,15 @@ builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
                 if (string.IsNullOrEmpty(ctx.Token) && ctx.Request.Cookies.TryGetValue(OturumCerezi.Ad, out var cerez))
                     ctx.Token = cerez;
                 return Task.CompletedTask;
+            },
+            // İmza geçerli olsa bile hesap silinmiş, pasifleştirilmiş veya rolü değişmişse oturum hemen geçersiz olur
+            OnTokenValidated = async ctx =>
+            {
+                var db = ctx.HttpContext.RequestServices.GetRequiredService<MesDbContext>();
+                var rol = ctx.Principal?.FindFirstValue(ClaimTypes.Role);
+                var gecerli = int.TryParse(ctx.Principal?.FindFirstValue(ClaimTypes.NameIdentifier), out var id)
+                    && await db.Kullanicilar.AnyAsync(u => u.Id == id && u.Durum == "Aktif" && u.Rol == rol);
+                if (!gecerli) ctx.Fail("Kullanıcı hesabı artık geçerli değil.");
             }
         };
     });
@@ -111,7 +113,7 @@ app.UseExceptionHandler(hata => hata.Run(async ctx =>
     await ctx.Response.WriteAsJsonAsync(new { message = "Sunucu hatası oluştu. Lütfen tekrar deneyin." });
 }));
 
-// Şema onarımı + örnek veri. Veritabanına ulaşılamazsa API yine de açılır (controller'lar varsayılan veri döner).
+// Şema onarımı + örnek veri. Veritabanına ulaşılamazsa hata loglanır, API yine de açılır.
 using (var scope = app.Services.CreateScope())
 {
     try
@@ -142,7 +144,6 @@ app.UseCors("ReactIzin");
 
 app.UseAuthentication(); // Önce kim olduğunu doğrula
 app.UseAuthorization();  // Sonra yetkisini kontrol et
-app.UseRateLimiter();
 
 // Frontend'in "sistem çevrimiçi mi?" kontrolü için giriş gerektirmeyen sağlık endpoint'i
 app.MapGet("/api/health", () => Results.Ok(new { durum = "ok", zaman = DateTime.UtcNow }))

@@ -1,7 +1,8 @@
 import { useState } from 'react';
+import { yerelTarih } from '../utils/tarih';
 
 export default function DateRangePicker({ onFilterChange, ayarlar }) {
-  const bugunStr = new Date().toISOString().split('T')[0];
+  const bugunStr = yerelTarih();
   const [baslangic, setBaslangic] = useState('');
   const [bitis, setBitis] = useState('');
   const [seciliPreset, setSeciliPreset] = useState('Tüm Zamanlar');
@@ -11,20 +12,20 @@ export default function DateRangePicker({ onFilterChange, ayarlar }) {
     const d = new Date();
     
     if (preset === 'Bugün') {
-      const today = d.toISOString().split('T')[0];
+      const today = yerelTarih(d);
       setBaslangic(today);
       setBitis(today);
       onFilterChange({ baslangic: today, bitis: today, preset });
     } else if (preset === 'Son 7 Gün') {
-      const end = d.toISOString().split('T')[0];
-      d.setDate(d.getDate() - 7);
-      const start = d.toISOString().split('T')[0];
+      const end = yerelTarih(d);
+      d.setDate(d.getDate() - 6);
+      const start = yerelTarih(d);
       setBaslangic(start);
       setBitis(end);
       onFilterChange({ baslangic: start, bitis: end, preset });
     } else if (preset === 'Bu Ay') {
       const firstDay = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-01`;
-      const today = d.toISOString().split('T')[0];
+      const today = yerelTarih(d);
       setBaslangic(firstDay);
       setBitis(today);
       onFilterChange({ baslangic: firstDay, bitis: today, preset });

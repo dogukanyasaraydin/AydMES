@@ -35,6 +35,9 @@ namespace AydMES.Api.Migrations
                     b.Property<string>("Oran")
                         .HasColumnType("TEXT");
 
+                    b.Property<string>("Tarih")
+                        .HasColumnType("TEXT");
+
                     b.HasKey("Id");
 
                     b.ToTable("DefektKayitlari");
@@ -149,6 +152,9 @@ namespace AydMES.Api.Migrations
                         .HasColumnType("TEXT");
 
                     b.Property<string>("Saat")
+                        .HasColumnType("TEXT");
+
+                    b.Property<string>("Tarih")
                         .HasColumnType("TEXT");
 
                     b.HasKey("Id");
@@ -345,6 +351,9 @@ namespace AydMES.Api.Migrations
 
                     b.Property<int>("Sure")
                         .HasColumnType("INTEGER");
+
+                    b.Property<string>("Tarih")
+                        .HasColumnType("TEXT");
 
                     b.HasKey("Id");
 

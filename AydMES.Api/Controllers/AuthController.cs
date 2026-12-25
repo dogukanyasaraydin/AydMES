@@ -5,7 +5,6 @@ using AydMES.Api.Models;
 using AydMES.Api.Security;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
-using Microsoft.AspNetCore.RateLimiting;
 using Microsoft.IdentityModel.Tokens;
 
 namespace AydMES.Api.Controllers
@@ -16,20 +15,26 @@ namespace AydMES.Api.Controllers
     {
         private readonly MesDbContext _context;
         private readonly JwtAyarlari _jwt;
+        private readonly GirisSinirlayici _sinirlayici;
 
-        public AuthController(MesDbContext context, JwtAyarlari jwt)
+        public AuthController(MesDbContext context, JwtAyarlari jwt, GirisSinirlayici sinirlayici)
         {
             _context = context;
             _jwt = jwt;
+            _sinirlayici = sinirlayici;
         }
 
         [AllowAnonymous]
-        [EnableRateLimiting("giris")]
         [HttpPost("login")]
         public IActionResult Login([FromBody] LoginRequest request)
         {
             if (string.IsNullOrWhiteSpace(request.Username) || string.IsNullOrEmpty(request.Password))
                 return BadRequest(new { message = "Kullanıcı adı ve şifre zorunludur." });
+
+            var ip = HttpContext.Connection.RemoteIpAddress?.ToString() ?? "bilinmiyor";
+            if (!_sinirlayici.DenemeAyir(ip))
+                return StatusCode(StatusCodes.Status429TooManyRequests,
+                    new { message = "Çok fazla hatalı deneme. Lütfen 1 dakika sonra tekrar deneyin." });
 
             var user = _context.Kullanicilar.FirstOrDefault(u => u.KullaniciAdi == request.Username);
 
@@ -39,6 +44,8 @@ namespace AydMES.Api.Controllers
             {
                 return Unauthorized(new { message = "Hatalı kullanıcı adı veya şifre!" });
             }
+
+            _sinirlayici.HakkiGeriVer(ip);
 
             // Eski düz metin şifreleri ilk başarılı girişte hash'e çevir
             if (yenidenHashlenmeli) user.Sifre = SifreHasher.Hashle(request.Password);

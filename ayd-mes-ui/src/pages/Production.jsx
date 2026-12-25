@@ -145,7 +145,6 @@ function ResourceList({ isApiActive, gosterBildirim, userRole }) {
 
 export default function Production({ ayarlar, gosterBildirim, userRole }) {
   const [planlar, setPlanlar] = useState([]);
-  const [aktifTab, setAktifTab] = useState('Gün');
   
   const [duzenlenecekPlan, setDuzenlenecekPlan] = useState(null);
   const [silinecekPlan, setSilinecekPlan] = useState(null);
@@ -263,15 +262,13 @@ export default function Production({ ayarlar, gosterBildirim, userRole }) {
               <button className="outline-button" onClick={() => {
                 pdfRaporuOlustur({
                   baslik: 'Üretim Planlama ve Vardiya Takvimi Raporu',
-                  altBaslik: 'Günlük ve haftalık iş emirleri, hedef vs üretilen durum dökümü',
-                  veriler: planlar,
+                  altBaslik: 'İş emirleri, makine, öncelik ve durum dökümü',
+                  veriler: planlar.map(p => ({ ...p, makine: p.makine || p.hat })),
                   sutunlar: [
                     { header: 'Saat Aralığı', key: 'saatAraligi' },
                     { header: 'İş Emri Kodu', key: 'isEmri' },
-                    { header: 'Ürün Adı', key: 'urun' },
-                    { header: 'Makine Kodu', key: 'hat' },
-                    { header: 'Hedef Adet', key: 'hedef' },
-                    { header: 'Üretilen Adet', key: 'uretilen' },
+                    { header: 'Makine Kodu', key: 'makine' },
+                    { header: 'Öncelik', key: 'oncelik' },
                     { header: 'Durum', key: 'durum' }
                   ],
                   kpiListesi: [
@@ -285,18 +282,13 @@ export default function Production({ ayarlar, gosterBildirim, userRole }) {
               }}>
                 PDF Raporu
               </button>
-              <div className="tabs">
-                <button className={aktifTab === 'Gün' ? 'selected' : ''} onClick={() => setAktifTab('Gün')}>Gün</button>
-                <button className={aktifTab === 'Hafta' ? 'selected' : ''} onClick={() => setAktifTab('Hafta')}>Hafta</button>
-                <button className={aktifTab === 'Ay' ? 'selected' : ''} onClick={() => setAktifTab('Ay')}>Ay</button>
-              </div>
             </div>
           }
         >
           <div className="schedule">
             {planlar.length === 0 ? (
               <div style={{ padding: '20px', textAlign: 'center', color: '#666' }}>
-                {aktifTab} bazında planlı iş emri bulunamadı...
+                Planlı iş emri bulunamadı...
               </div>
             ) : (
               planlar.map((plan) => {

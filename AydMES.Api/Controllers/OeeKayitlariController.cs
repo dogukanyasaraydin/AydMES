@@ -20,64 +20,55 @@ namespace AydMES.Api.Controllers
         [HttpGet]
         public async Task<ActionResult> GetOeeKayitlari()
         {
-            // 1) Önce OeeKayitlari tablosuna bak
-            var kayitlar = await _context.OeeKayitlari.ToListAsync();
-            if (kayitlar.Count > 0)
-            {
-                // Frontend'in beklediği property adlarıyla dön
-                var result = kayitlar.Select(k => new {
-                    id = k.Id,
-                    makineKod = k.MakineKod,
-                    kullanilabilirlik = k.Kullanilabilirlik,
-                    performans = k.Performans,
-                    kalite = k.Kalite,
-                    oee = k.GenelOee
-                });
-                return Ok(result);
-            }
+            // Elle girilen kayıtlar + bugün için kaydı olmayan her makinenin anlık (canlı) değeri birlikte döner.
+            // Böylece tek bir kayıt eklemek diğer makineleri listeden düşürmez.
+            var bugun = DateTime.Now.ToString("yyyy-MM-dd");
+            var kayitlar = await _context.OeeKayitlari.AsNoTracking().ToListAsync();
+            var bugunKaydiOlanlar = kayitlar
+                .Where(k => k.Tarih != null && k.Tarih.StartsWith(bugun))
+                .Select(k => k.MakineKod)
+                .ToHashSet();
+            var makineler = await _context.Makineler.AsNoTracking().OrderBy(m => m.Kod).ToListAsync();
 
-            // 2) OeeKayitlari boşsa -> Makineler tablosundan canlı hesapla
-            var makineler = await _context.Makineler.ToListAsync();
-            if (!makineler.Any())
-            {
-                return Ok(new List<object>());
-            }
+            var sonuc = kayitlar
+                .Select(k => new OeeSatiri(k.Id, k.MakineKod, k.Kullanilabilirlik, k.Performans, k.Kalite, k.GenelOee, k.Tarih, false))
+                .Concat(makineler
+                    .Where(m => !bugunKaydiOlanlar.Contains(m.Kod))
+                    .Select(m => CanliHesapla(m, bugun)));
+            return Ok(sonuc);
+        }
 
-            var canliOeeListesi = makineler.Select(m =>
-            {
-                bool isCalisiyor = m.Durum == "Çalışıyor";
-                bool isBakim = m.Durum == "Bakımda";
+        private static OeeSatiri CanliHesapla(Makine m, string bugun)
+        {
+            bool isCalisiyor = m.Durum == "Çalışıyor";
+            bool isBakim = m.Durum == "Bakımda";
 
-                double kullanilabilirlik = isCalisiyor ? 95.0 : (isBakim ? 0.0 : 85.0);
-                double performans = m.VurusSayisi > 0
-                    ? Math.Min(99.0, Math.Max(70.0, 75.0 + (m.VurusSayisi % 24)))
-                    : 0.0;
-                double kalite = m.VurusSayisi > 0
-                    ? Math.Round((double)(m.VurusSayisi - (m.HataliAdet ?? 0)) / m.VurusSayisi * 100, 1)
-                    : 100.0;
-                double oee = Math.Round((kullanilabilirlik * performans * kalite) / 10000, 1);
+            double kullanilabilirlik = isCalisiyor ? 95.0 : (isBakim ? 0.0 : 85.0);
+            double performans = m.VurusSayisi > 0
+                ? Math.Min(99.0, Math.Max(70.0, 75.0 + (m.VurusSayisi % 24)))
+                : 0.0;
+            double kalite = m.VurusSayisi > 0
+                ? Math.Round((double)(m.VurusSayisi - (m.HataliAdet ?? 0)) / m.VurusSayisi * 100, 1)
+                : 100.0;
+            double oee = Math.Round((kullanilabilirlik * performans * kalite) / 10000, 1);
 
-                return new
-                {
-                    id = m.Id,
-                    makineKod = m.Kod,
-                    kullanilabilirlik = kullanilabilirlik,
-                    performans = performans,
-                    kalite = kalite,
-                    oee = oee
-                };
-            }).ToList();
-
-            return Ok(canliOeeListesi);
+            return new OeeSatiri(m.Id, m.Kod, kullanilabilirlik, performans, kalite, oee, bugun, true);
         }
 
         // POST: api/OeeKayitlari
         [HttpPost]
         public async Task<ActionResult<OeeKaydi>> PostOeeKaydi(OeeKaydi oeeKaydi)
         {
+            if (string.IsNullOrWhiteSpace(oeeKaydi.MakineKod)) return BadRequest(new { message = "Makine kodu zorunludur." });
+            oeeKaydi.Id = 0; // Id'yi veritabanı belirler
+            if (string.IsNullOrWhiteSpace(oeeKaydi.Tarih)) oeeKaydi.Tarih = DateTime.Now.ToString("yyyy-MM-dd");
+
             _context.OeeKayitlari.Add(oeeKaydi);
             await _context.SaveChangesAsync();
             return Ok(oeeKaydi);
         }
     }
+
+    /// <param name="Canli">true: makinenin anlık verisinden hesaplandı; false: elle girilmiş kayıt.</param>
+    public record OeeSatiri(int Id, string? MakineKod, double Kullanilabilirlik, double Performans, double Kalite, double GenelOee, string? Tarih, bool Canli);
 }

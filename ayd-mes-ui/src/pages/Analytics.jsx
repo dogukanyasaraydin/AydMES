@@ -1,6 +1,8 @@
 import { API_URL } from '../config/api';
 import { useState, useEffect } from 'react';
 import { mockOeeKayitlari, mockDurusKayitlari, mockTrendVerileri } from '../utils/mockData';
+import { tarihAraliginda, yerelTarih } from '../utils/tarih';
+import { makineBasinaSonOee, oeeDegeri } from '../utils/oee';
 import { excelIndir } from '../utils/excel';
 
 function Card({ title, action, children, className = '' }) {
@@ -113,20 +115,6 @@ function MiniBars({ oeeKayitlari = [] }) {
   );
 }
 
-function getOeeValue(item) {
-  const candidates = [item.oee, item.Oee, item.genelOee, item.GenelOee, item.value];
-  for (const c of candidates) {
-    if (typeof c === 'number' && !isNaN(c) && c > 0) return c;
-  }
-  for (const c of candidates) {
-    if (typeof c === 'string') {
-      const n = parseFloat(c);
-      if (!isNaN(n)) return n;
-    }
-  }
-  return 0;
-}
-
 function FactoryOeeDoughnut({ oeeValue }) {
   const value = parseFloat(oeeValue) || 0;
   const radius = 55;
@@ -162,8 +150,8 @@ export default function Analytics({ ayarlar, gosterBildirim, tarihFiltresi }) {
   const [isNewModalOpen, setIsNewModalOpen] = useState(false);
   
   const [filtre, setFiltre] = useState({
-    baslangic: new Date().toISOString().split('T')[0],
-    bitis: new Date().toISOString().split('T')[0],
+    baslangic: yerelTarih(),
+    bitis: yerelTarih(),
     vardiya: 'Tümü'
   });
   const [aktifFiltreMetni, setAktifFiltreMetni] = useState('');
@@ -173,7 +161,7 @@ export default function Analytics({ ayarlar, gosterBildirim, tarihFiltresi }) {
     kullanilabilirlik: 90,
     performans: 95,
     kalite: 99,
-    tarih: new Date().toISOString().split('T')[0]
+    tarih: yerelTarih()
   });
 
   const verileriGetir = async () => {
@@ -252,21 +240,10 @@ export default function Analytics({ ayarlar, gosterBildirim, tarihFiltresi }) {
     if (gosterBildirim) gosterBildirim('Analiz filtreleri uygulandı.', 'info');
   };
 
-  const filtrelenmisOee = (oeeKayitlari || []).filter(item => {
-    if (!tarihFiltresi?.baslangic) return true;
-    const t = item.tarih || item.Tarih;
-    if (!t) return true;
-    const kDate = t.split('T')[0];
-    return kDate >= tarihFiltresi.baslangic && kDate <= tarihFiltresi.bitis;
-  });
+  const filtrelenmisOee = (oeeKayitlari || []).filter(k => tarihAraliginda(k, tarihFiltresi));
+  const sonOeeler = makineBasinaSonOee(filtrelenmisOee);
 
-  const filtrelenmisDuruslar = (duruslar || []).filter(item => {
-    if (!tarihFiltresi?.baslangic) return true;
-    const t = item.tarih || item.Tarih;
-    if (!t) return true;
-    const kDate = t.split('T')[0];
-    return kDate >= tarihFiltresi.baslangic && kDate <= tarihFiltresi.bitis;
-  });
+  const filtrelenmisDuruslar = (duruslar || []).filter(k => tarihAraliginda(k, tarihFiltresi));
 
   useEffect(() => {
     const handleExcelExport = () => {
@@ -284,9 +261,8 @@ export default function Analytics({ ayarlar, gosterBildirim, tarihFiltresi }) {
     return () => window.removeEventListener('app-excel-export', handleExcelExport);
   }, [filtrelenmisOee, gosterBildirim]);
 
-  const validOeeList = (Array.isArray(filtrelenmisOee) ? filtrelenmisOee : []).map(item => getOeeValue(item));
-  const ortOee = validOeeList.length > 0 
-    ? (validOeeList.reduce((acc, val) => acc + val, 0) / validOeeList.length).toFixed(1) 
+  const ortOee = sonOeeler.length > 0
+    ? (sonOeeler.reduce((t, k) => t + oeeDegeri(k), 0) / sonOeeler.length).toFixed(1)
     : '0.0';
 
   const toplamDurusDakika = (Array.isArray(filtrelenmisDuruslar) ? filtrelenmisDuruslar : []).reduce((acc, item) => {
@@ -294,7 +270,7 @@ export default function Analytics({ ayarlar, gosterBildirim, tarihFiltresi }) {
     return acc + (typeof min === 'number' && !isNaN(min) ? min : 0);
   }, 0);
 
-  const kritikDurusSayisi = (Array.isArray(filtrelenmisDuruslar) ? filtrelenmisDuruslar : []).filter(d => (d.durum || d.Durum) === 'Devam Ediyor').length;
+  const kritikDurusSayisi = (Array.isArray(filtrelenmisDuruslar) ? filtrelenmisDuruslar : []).filter(d => (d.durum || d.Durum) === 'Devam ediyor').length;
 
   return (
     <>
@@ -309,7 +285,7 @@ export default function Analytics({ ayarlar, gosterBildirim, tarihFiltresi }) {
       <div className="kpi-grid">
         <Stat label="Ortalama OEE" value={`%${ortOee}`} sub="Tüm Makineler" icon="OEE %" />
         <Stat label="Toplam Duruş" value={`${toplamDurusDakika} dk`} sub="Vardiya Geneli" icon="DURUŞ" danger={toplamDurusDakika > 60} />
-        <Stat label="Kayıtlı Makine" value={filtrelenmisOee.length || 4} sub="Aktif İzlenen" icon="MAKİNE" />
+        <Stat label="Kayıtlı Makine" value={sonOeeler.length} sub="Aktif İzlenen" icon="MAKİNE" />
         <Stat label="Kritik Durum" value={kritikDurusSayisi} sub="Müdahale Bekleyen" icon="KRİTİK" danger={kritikDurusSayisi > 0} />
       </div>
 
@@ -319,7 +295,7 @@ export default function Analytics({ ayarlar, gosterBildirim, tarihFiltresi }) {
         </Card>
 
         <Card title="Makine Performans Karşılaştırması">
-          <MiniBars oeeKayitlari={filtrelenmisOee} />
+          <MiniBars oeeKayitlari={sonOeeler} />
         </Card>
 
         <Card title="Fabrika Genel OEE">

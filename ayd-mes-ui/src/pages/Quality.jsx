@@ -5,6 +5,7 @@ import { excelIndir } from '../utils/excel';
 import { pdfRaporuOlustur } from '../utils/pdf';
 import DateRangePicker from '../components/DateRangePicker';
 import { canEdit } from '../utils/permissions';
+import { tarihAraliginda } from '../utils/tarih';
 
 function Badge({ children, tone = 'neutral' }) {
   return <span className={`badge badge-${tone}`}>{children}</span>;
@@ -199,19 +200,12 @@ export default function Quality({ ayarlar, gosterBildirim, tarihFiltresi, userRo
     ? tarihFiltresi 
     : dateFilter;
 
-  const filterByDate = (items) => items.filter(item => {
-    if (!aktifTarihFiltresi.baslangic && !aktifTarihFiltresi.bitis) return true;
-    const itemDate = item.tarih || item.createdDate || item.tarihSaate;
-    if (!itemDate) return true;
-    const d = new Date(itemDate).toISOString().split('T')[0];
-    if (aktifTarihFiltresi.baslangic && d < aktifTarihFiltresi.baslangic) return false;
-    if (aktifTarihFiltresi.bitis && d > aktifTarihFiltresi.bitis) return false;
-    return true;
-  });
+  const filterByDate = (items) => items.filter(k => tarihAraliginda(k, aktifTarihFiltresi));
 
   const filteredOnaylar = filterByDate(safeOnaylar);
   const filteredDefektler = filterByDate(Array.isArray(defektler) ? defektler : []);
   
+  const bekleyenSayisi = filteredOnaylar.filter(o => o.durum === 'Bekliyor').length;
   const isApiActive = filteredDefektler.length > 0 || filteredOnaylar.length > 0;
   const toplamDefektAdet = filteredDefektler.reduce((toplam, d) => toplam + (d.adet || 0), 0);
   const yuzdeBolen = toplamDefektAdet === 0 ? 1 : toplamDefektAdet; 
@@ -252,7 +246,7 @@ export default function Quality({ ayarlar, gosterBildirim, tarihFiltresi, userRo
           { header: 'Ölçüm', key: 'olcumDegeri' }
         ],
         kpiListesi: [
-          { label: 'Kontrol Bekleyen', value: filteredOnaylar.length },
+          { label: 'Kontrol Bekleyen', value: bekleyenSayisi },
           { label: 'Toplam Defekt Adet', value: toplamDefektAdet },
           { label: 'En Sık Defekt', value: enSikDefektAdi }
         ],
@@ -267,7 +261,7 @@ export default function Quality({ ayarlar, gosterBildirim, tarihFiltresi, userRo
       window.removeEventListener('app-excel-export', handleExcel);
       window.removeEventListener('app-pdf-export', handlePdf);
     };
-  }, [filteredOnaylar, toplamDefektAdet, enSikDefektAdi, gosterBildirim]);
+  }, [filteredOnaylar, bekleyenSayisi, toplamDefektAdet, enSikDefektAdi, gosterBildirim]);
 
   return (
     <>
@@ -282,14 +276,14 @@ export default function Quality({ ayarlar, gosterBildirim, tarihFiltresi, userRo
         />
         <Stat 
           label="Kontrol bekleyen" 
-          value={safeOnaylar.length} 
-          sub={`${safeOnaylar.length} parti için onay gerekli`} 
+          value={bekleyenSayisi} 
+          sub={`${bekleyenSayisi} parti için onay gerekli`} 
           icon="BEKLEYEN"
         />
         <Stat 
           label="Toplam defekt" 
           value={toplamDefektAdet} 
-          sub="Bugünkü toplam fire" 
+          sub="Seçili dönem toplamı" 
           icon="DEFEKT"
         />
         <Stat 
@@ -321,7 +315,7 @@ export default function Quality({ ayarlar, gosterBildirim, tarihFiltresi, userRo
                   ],
                   kpiListesi: [
                     { label: 'İlk Seferde Doğru', value: isApiActive ? "%98,7" : "%0" },
-                    { label: 'Kontrol Bekleyen', value: filteredOnaylar.length },
+                    { label: 'Kontrol Bekleyen', value: bekleyenSayisi },
                     { label: 'Toplam Defekt Adet', value: toplamDefektAdet },
                     { label: 'En Sık Defekt', value: enSikDefektAdi }
                   ],
